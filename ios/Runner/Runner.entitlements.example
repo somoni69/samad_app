@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Copy this template to ios/Runner/Runner.entitlements on macOS when configuring
+  Apple Developer signing and Associated Domains (Universal Links).
+  Do NOT reference Runner.entitlements.example in Xcode build settings.
+-->
+<plist version="1.0">
+<dict>
+	<key>com.apple.developer.associated-domains</key>
+	<array>
+		<string>applinks:samad-crm.vercel.app</string>
+	</array>
+</dict>
+</plist>
