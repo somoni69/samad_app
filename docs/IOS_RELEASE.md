@@ -18,8 +18,8 @@ flutter build ios --release --no-codesign
 1. Выберите **Team** в target **Runner → Signing & Capabilities** (Bundle ID: `tj.samad.samadApp`, Deployment Target: `15.0`).
 2. Для Universal Links:
    - Скопируйте `ios/Runner/Runner.entitlements.example` в `ios/Runner/Runner.entitlements`.
-   - Подключите **Associated Domains** с записью `applinks:samad-crm.vercel.app`.
-   - Убедитесь, что файл `/.well-known/apple-app-site-association` опубликован по [docs/DEEP_LINKS.md](DEEP_LINKS.md).
+   - Подключите **Associated Domains** с записью `applinks:www.samad.tj`.
+   - Убедитесь, что файл `/.well-known/apple-app-site-association` опубликован по [docs/DEEP_LINKS.md](DEEP_LINKS.md). Сейчас `https://www.samad.tj/.well-known/apple-app-site-association` отвечает `404`, поэтому Universal Links не пройдут проверку, пока сайт не опубликует этот файл.
 3. Проверьте `ios/Runner/PrivacyInfo.xcprivacy` (зарегистрирован в `Runner` → **Copy Bundle Resources**):
    - `NSPrivacyTracking = false`
    - `NSPrivacyAccessedAPITypes`: `UserDefaults` (`CA92.1`), `FileTimestamp` (`C617.1`), `DiskSpace` (`E174.1`).
@@ -47,7 +47,7 @@ flutter build ios --release --no-codesign
 - Загрузка фото/PDF через `<input type="file" multiple>`, включая выбор «Снять фото» (проверка `NSCameraUsageDescription`).
 - Клавиатура над полноэкранными `100dvh` модалками и нижними кнопками.
 - Биометрия Face ID / Touch ID + скрытие экрана в App Switcher + выход/сброс сессии.
-- Универсальные ссылки `https://samad-crm.vercel.app/crm` и `/lk`.
+- Универсальные ссылки `https://www.samad.tj/crm` и `/lk`.
 
 ## 5. Заметки для App Store Review
 

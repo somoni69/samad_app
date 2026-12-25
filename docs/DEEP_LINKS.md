@@ -14,7 +14,7 @@
 flutter build apk --release -PappLinkHost=staging.example.com --dart-define=BASE_URL=https://staging.example.com
 ```
 
-### Файл `https://samad-crm.vercel.app/.well-known/assetlinks.json`
+### Файл `https://www.samad.tj/.well-known/assetlinks.json`
 
 Разместите файл на сервере с заголовком `Content-Type: application/json` (без редиректов, HTTP 200):
 
@@ -45,7 +45,7 @@ keytool -list -v -keystore android/app/upload-keystore.jks -alias <YOUR_ALIAS>
 ```bash
 adb shell pm verify-app-links --re-verify tj.samad.samad_app
 adb shell pm get-app-links tj.samad.samad_app
-adb shell am start -a android.intent.action.VIEW -d "https://samad-crm.vercel.app/crm"
+adb shell am start -a android.intent.action.VIEW -d "https://www.samad.tj/crm"
 ```
 
 ## 2. iOS Universal Links
@@ -53,11 +53,13 @@ adb shell am start -a android.intent.action.VIEW -d "https://samad-crm.vercel.ap
 1. На macOS скопируйте `ios/Runner/Runner.entitlements.example` в `ios/Runner/Runner.entitlements`.
 2. В Xcode откройте `ios/Runner.xcworkspace` (или `ios/Runner.xcodeproj` с SwiftPM) → target **Runner** → **Signing & Capabilities** → добавьте **Associated Domains** и укажите:
    ```
-   applinks:samad-crm.vercel.app
+   applinks:www.samad.tj
    ```
 3. Включите capability **Associated Domains** для App ID `tj.samad.samadApp` в Apple Developer Portal.
 
-### Файл `https://samad-crm.vercel.app/.well-known/apple-app-site-association`
+### Файл `https://www.samad.tj/.well-known/apple-app-site-association`
+
+Сейчас этот адрес отвечает `404`. Universal Links не пройдут проверку, пока сайт не опубликует файл.
 
 Разместите файл **без расширения `.json`** с заголовком `Content-Type: application/json` (без редиректов, HTTP 200):
 
@@ -85,4 +87,4 @@ adb shell am start -a android.intent.action.VIEW -d "https://samad-crm.vercel.ap
 
 - Оба `.well-known` файла отдаются по HTTPS с валидным сертификатом и кодом `200`.
 - Для маркетинговых страниц (`/about`, `/developer`, `/installments`) ссылки остаются в браузере, если они не перечислены в `components` / `intent-filter`.
-- Холодный старт по ссылке `https://samad-crm.vercel.app/crm/leads` ставит URI в очередь до инициализации WebView и открывает нужный экран.
+- Холодный старт по ссылке `https://www.samad.tj/crm/leads` ставит URI в очередь до инициализации WebView и открывает нужный экран.
