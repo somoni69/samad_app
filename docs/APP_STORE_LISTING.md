@@ -112,8 +112,19 @@ The app has no in-app purchases. Payments shown in the app are accounting record
 2. **Права на контент** (раздел «Информация о приложении»): приложение показывает 3D-туры и видео с YouTube, Vimeo и Matterport.
 3. **Опубликовать ответы о конфиденциальности**: заполнены, но не опубликованы.
 4. **Информация для проверки**: контактное лицо и демо-вход (почта и пароль).
-5. **Скриншоты** iPhone и iPad. Снимки из `store/play_store` не подходят: это Android, старый домен и раздел «Админка».
+5. **Скриншоты** iPhone и iPad. Конвертированные файлы лежат в `store/app_store/` (размеры ниже). Исходники из `store/play_store` — Android, старый домен и раздел «Админка»; для проверки Apple лучше заменить их настоящими снимками iOS.
 6. **Сборка** с Mac.
+
+## Скриншоты
+
+PNG без альфа-канала. Исходники: `store/play_store/screenshot_01_crm.png` и `store/play_store/screenshot_02_menu.png` (оба 1080×1920). Отдельных iPad-снимков в репозитории нет: файлы iPad — те же кадры на холсте 13".
+
+| Файл | Устройство | Размер |
+| --- | --- | --- |
+| `store/app_store/iphone_6.9_01_crm_1320x2868.png` | iPhone 6.9" | 1320×2868 |
+| `store/app_store/iphone_6.9_02_menu_1320x2868.png` | iPhone 6.9" | 1320×2868 |
+| `store/app_store/ipad_13_01_crm_2064x2752.png` | iPad 13" | 2064×2752 |
+| `store/app_store/ipad_13_02_menu_2064x2752.png` | iPad 13" | 2064×2752 |
 
 ## Сборка на Mac
 
