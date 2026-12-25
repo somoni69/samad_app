@@ -2,6 +2,19 @@
 
 Мобильное Flutter-приложение для платформы **Samad** (CRM-система, админ-панель и кабинет покупателя).
 
+## Веб-часть: samad-v2
+
+Приложение открывает `https://www.samad.tj` — продакшен репозитория [samad-v2](https://github.com/MUHAMMADAMIN100/samad-v2). Экраны CRM обновляются вместе с сайтом, без новой сборки приложения.
+
+| Раздел в приложении | Адрес |
+| --- | --- |
+| CRM | `/crm` |
+| Кабинет покупателя | `/lk` |
+| Настройки CRM | `/crm/modules` (сюда же относятся `users`, `rules`, `sms`, `audit`, `activity`) |
+| Сайт Samad | `/` |
+
+Что в оболочке зависит от кода сайта: «Скачать → PDF» (`window.print()` превращается в нативную печать таблиц страницы), `confirm()`/`alert()`, полноэкранный показ шахматки (Android), iframe с договором и 3D-турами, цвета из `apps/web/src/app/globals.css`.
+
 ## Стек и архитектура
 
 - **Flutter 3.50.1 / Dart 3.14.0**
@@ -14,6 +27,7 @@
 | Канал | Метод | Аргументы | Возврат | Назначение |
 | --- | --- | --- | --- | --- |
 | `tj.samad.samad_app/cookies` | `getRawCookieHeader` | `{"url": "<url>"}` | `String?` | Безопасное чтение cookie включая `HttpOnly` (сохраняет `=` в значениях, без логирования; `http` разрешён только в debug) |
+| `tj.samad.samad_app/device` | `sdkInt` | — | `int` | Только Android: включает гибридную отрисовку WebView на Android 10+ (плавная прокрутка) |
 | `tj.samad.samad_app/print` | `printHtml` | `{"html": "<html ≤ 4 MB>", "jobName": "<title>"}` | `bool` | Нативная печать: offscreen `WebView` (`javaScriptEnabled=false`, `blockNetworkLoads=true`) + `PrintManager` на Android; `UIPrintInteractionController` + `UIMarkupTextPrintFormatter` на iOS (с безопасным iPad popover) |
 
 ## Основные зависимости

@@ -1,7 +1,8 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Design tokens derived from Samad `frontend/src/styles/workspace.css`.
+/// Design tokens mirrored from samad-v2 `apps/web/src/app/globals.css`.
+/// Translucent web hairlines are flattened over `paper2`.
 ///
 /// Solid, grounded surfaces with 1px structural rules and emerald action ink —
 /// no glassmorphism, backdrop blur, neon glow, or decorative gradients.
@@ -32,56 +33,56 @@ class SamadColors extends ThemeExtension<SamadColors> {
     required this.badBg,
   });
 
-  /// Light theme palette matching `/crm` (`workspace.css:22-50`).
+  /// Light theme palette matching `/crm` (`:root`).
   static const SamadColors light = SamadColors(
-    paper: Color(0xFFF4F6F8),
-    paper2: Color(0xFFFEFEFF),
-    paper3: Color(0xFFEDF0F4),
-    rule: Color(0xFFE4E6EA),
-    rule2: Color(0xFFD1D4DB),
-    field: Color(0xFF8A8F98),
-    ink: Color(0xFF1C222C),
-    ink2: Color(0xFF4D535E),
-    ink3: Color(0xFF666C77),
-    action: Color(0xFF007B53),
-    actionHover: Color(0xFF006344),
-    onAction: Color(0xFFFBFCFD),
-    wash: Color(0xFFDCF8EA),
-    washLine: Color(0xFF9FDEC2),
-    brass: Color(0xFFD79628),
-    brassInk: Color(0xFF8B5500),
-    ok: Color(0xFF2C965D),
-    okInk: Color(0xFF005E31),
-    okBg: Color(0xFFD8F8E2),
-    bad: Color(0xFFCC3430),
-    badInk: Color(0xFFA51F1E),
-    badBg: Color(0xFFFFE9E6),
+    paper: Color(0xFFF3F5F8),
+    paper2: Color(0xFFFFFFFF),
+    paper3: Color(0xFFE9EDF2),
+    rule: Color(0xFFE9EAEA),
+    rule2: Color(0xFFD8D9DA),
+    field: Color(0xFF8A92A0),
+    ink: Color(0xFF0E1116),
+    ink2: Color(0xFF4A5263),
+    ink3: Color(0xFF646D80),
+    action: Color(0xFF0B8059),
+    actionHover: Color(0xFF096B4A),
+    onAction: Color(0xFFFFFFFF),
+    wash: Color(0xFFE6F3EC),
+    washLine: Color(0xFFA9D8BF),
+    brass: Color(0xFFE59B26),
+    brassInk: Color(0xFF7F5206),
+    ok: Color(0xFF15803D),
+    okInk: Color(0xFF15803D),
+    okBg: Color(0xFFE8F1E4),
+    bad: Color(0xFFC2410C),
+    badInk: Color(0xFFB23A0A),
+    badBg: Color(0xFFF9EADF),
   );
 
-  /// Dark theme palette matching `/crm` (`workspace.css:80-109`).
+  /// Dark theme palette matching `/crm` (`[data-theme="dark"]`).
   static const SamadColors dark = SamadColors(
-    paper: Color(0xFF0E131C),
-    paper2: Color(0xFF161B25),
-    paper3: Color(0xFF212631),
-    rule: Color(0xFF282D37),
-    rule2: Color(0xFF3D424E),
-    field: Color(0xFF6E7581),
-    ink: Color(0xFFECEEF3),
-    ink2: Color(0xFFBCC1CA),
-    ink3: Color(0xFF999FA9),
-    action: Color(0xFF3AD198),
-    actionHover: Color(0xFF6CE2AF),
-    onAction: Color(0xFF0E131C),
-    wash: Color(0xFF0B3627),
-    washLine: Color(0xFF0E6549),
-    brass: Color(0xFFE6B55D),
-    brassInk: Color(0xFFEBC57D),
-    ok: Color(0xFF60BB83),
-    okInk: Color(0xFF8ED8A8),
-    okBg: Color(0xFF193825),
-    bad: Color(0xFFE66F64),
-    badInk: Color(0xFFFDB1A8),
-    badBg: Color(0xFF4D2622),
+    paper: Color(0xFF0F1319),
+    paper2: Color(0xFF161B23),
+    paper3: Color(0xFF1F252F),
+    rule: Color(0xFF262B33),
+    rule2: Color(0xFF353A42),
+    field: Color(0xFF6B7383),
+    ink: Color(0xFFEEF1F6),
+    ink2: Color(0xFFA6AEBB),
+    ink3: Color(0xFF8B93A1),
+    action: Color(0xFF14B583),
+    actionHover: Color(0xFF3CCF9E),
+    onAction: Color(0xFF0B0F14),
+    wash: Color(0xFF132520),
+    washLine: Color(0xFF24503F),
+    brass: Color(0xFFE0A54A),
+    brassInk: Color(0xFFF0C47E),
+    ok: Color(0xFF4CC38A),
+    okInk: Color(0xFF6FD3A2),
+    okBg: Color(0xFF1C2F2F),
+    bad: Color(0xFFF08A5D),
+    badInk: Color(0xFFF4A27E),
+    badBg: Color(0xFF32292B),
   );
 
   final Color paper;
@@ -269,7 +270,7 @@ abstract final class SamadTheme {
       tertiary: colors.brass,
       onTertiary: brightness == Brightness.dark ? colors.paper : Colors.white,
       error: colors.bad,
-      onError: Colors.white,
+      onError: brightness == Brightness.dark ? colors.paper : Colors.white,
       errorContainer: colors.badBg,
       onErrorContainer: colors.badInk,
       surface: colors.paper2,

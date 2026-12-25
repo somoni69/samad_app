@@ -37,14 +37,14 @@ void main() {
   group('SamadTheme tokens', () {
     test('exposes exact light and dark Samad workspace palette', () {
       expect(SamadTheme.light.brightness, Brightness.light);
-      expect(SamadTheme.light.scaffoldBackgroundColor, const Color(0xFFF4F6F8));
-      expect(SamadTheme.light.colorScheme.primary, const Color(0xFF007B53));
-      expect(SamadTheme.light.colorScheme.surface, const Color(0xFFFEFEFF));
+      expect(SamadTheme.light.scaffoldBackgroundColor, const Color(0xFFF3F5F8));
+      expect(SamadTheme.light.colorScheme.primary, const Color(0xFF0B8059));
+      expect(SamadTheme.light.colorScheme.surface, const Color(0xFFFFFFFF));
 
       expect(SamadTheme.dark.brightness, Brightness.dark);
-      expect(SamadTheme.dark.scaffoldBackgroundColor, const Color(0xFF0E131C));
-      expect(SamadTheme.dark.colorScheme.primary, const Color(0xFF3AD198));
-      expect(SamadTheme.dark.colorScheme.surface, const Color(0xFF161B25));
+      expect(SamadTheme.dark.scaffoldBackgroundColor, const Color(0xFF0F1319));
+      expect(SamadTheme.dark.colorScheme.primary, const Color(0xFF14B583));
+      expect(SamadTheme.dark.colorScheme.surface, const Color(0xFF161B23));
     });
 
     test('syncs system bar overlay icon brightness', () {
@@ -136,6 +136,7 @@ void main() {
       AppSection? defaultSection;
       AppThemePreference? themePref;
       var clearedCache = false;
+      final openedPaths = <String>[];
 
       await tester.pumpWidget(
         _wrap(
@@ -155,6 +156,7 @@ void main() {
                     onThemePreferenceChanged: (t) => themePref = t,
                     onReload: () {},
                     onCopyUrl: () {},
+                    onOpenPath: openedPaths.add,
                     onOpenExternal: () {},
                     onClearCache: () => clearedCache = true,
                   );
@@ -171,7 +173,7 @@ void main() {
 
       expect(find.text('CRM'), findsOneWidget);
       expect(find.text('Кабинет покупателя'), findsOneWidget);
-      expect(find.text('Админка'), findsOneWidget);
+      expect(find.text('Настройки CRM'), findsOneWidget);
       expect(find.text('Сайт Samad'), findsOneWidget);
       expect(find.text('Версия 1.0.0 (1)'), findsOneWidget);
       expect(tester.takeException(), isNull);
@@ -199,6 +201,23 @@ void main() {
       await tester.tap(find.text('Очистить'));
       await tester.pumpAndSettle();
       expect(clearedCache, isTrue);
+
+      // Legal pages required by Google Play and the App Store
+      for (final label in const <String>[
+        'Политика конфиденциальности',
+        'Удаление аккаунта и данных',
+      ]) {
+        await tester.tap(find.text('Открыть меню'));
+        await tester.pumpAndSettle();
+        await tester.scrollUntilVisible(
+          find.text(label),
+          200,
+          scrollable: find.byType(Scrollable).last,
+        );
+        await tester.tap(find.text(label));
+        await tester.pumpAndSettle();
+      }
+      expect(openedPaths, <String>['/privacy', '/delete-account']);
 
       // Reopen and switch section
       await tester.tap(find.text('Открыть меню'));
@@ -273,7 +292,7 @@ void main() {
                 onDismiss: () => dismissed = true,
               ),
               SamadBottomBar(
-                currentSection: AppSection.admin,
+                currentSection: AppSection.settings,
                 canGoBack: true,
                 isLoading: false,
                 environmentLabel: 'STAGING',
@@ -292,7 +311,7 @@ void main() {
       expect(find.text('Открыть'), findsOneWidget);
       expect(find.text('Сохранить'), findsOneWidget);
       expect(find.text('Поделиться'), findsOneWidget);
-      expect(find.text('Админка'), findsOneWidget);
+      expect(find.text('Настройки'), findsOneWidget);
       expect(find.text('STAGING'), findsOneWidget);
       expect(tester.takeException(), isNull);
 
@@ -342,6 +361,7 @@ void main() {
             onThemePreferenceChanged: (_) {},
             onReload: () {},
             onCopyUrl: () {},
+            onOpenPath: (_) {},
             onOpenExternal: () {},
             onClearCache: () {},
           ),
@@ -427,6 +447,7 @@ void main() {
             onThemePreferenceChanged: (_) {},
             onReload: () {},
             onCopyUrl: () {},
+            onOpenPath: (_) {},
             onOpenExternal: () {},
             onClearCache: () {},
           ),

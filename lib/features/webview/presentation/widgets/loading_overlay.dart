@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../theme/samad_theme.dart';
 
 /// Branded initial loading overlay matched seamlessly to the native launch
-/// background (`#F4F6F8` light / `#0E131C` dark) and 84dp Samad mark.
+/// background (`#F3F5F8` light / `#0F1319` dark) and 84dp Samad mark.
 class SamadLoadingOverlay extends StatelessWidget {
   const SamadLoadingOverlay({
     super.key,

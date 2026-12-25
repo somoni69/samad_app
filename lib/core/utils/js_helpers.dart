@@ -10,12 +10,12 @@ abstract final class JsHelpers {
   ///
   /// Capabilities:
   /// - Syncs `document.documentElement.dataset.theme` (`light` / `dark` / `system`).
-  /// - Tracks scroll position, open modals/drawers, `/crm/twin`, and nested
-  ///   scrollers (`.chess-scroll`, `canvas`, `.board-grid`) to gate pull-to-refresh.
   /// - Captures same-origin `blob:` downloads (`<a download>` and `window.open`)
   ///   used by Samad's CSV exports, DOCX reconciliation acts, PDFs, and scans.
   /// - Proxies `window.open("", "_blank")` used by `open-print.ts` so PDF blob
-  ///   redirects download cleanly and `print()` emits a bridge notice.
+  ///   redirects download cleanly.
+  /// - Replaces `window.print()` ("Скачать → PDF") with a print-ready snapshot of
+  ///   the page tables sent to the native print dialog.
   static String buildBridgeScript(AppConfig config) {
     final allowedOriginsJson = jsonEncode(config.allowedOrigins.toList());
     const maxBlobBytes = AppConfig.maxBlobDownloadBytes;
@@ -55,9 +55,11 @@ abstract final class JsHelpers {
     } catch (_) {}
   }
 
-  // --- Theme sync (localStorage["samad-theme"] / data-theme) ---
+  // --- Theme sync (localStorage["samad-theme-v3"] / data-theme) ---
   var lastTheme = null;
   function readTheme() {
+    // The marketing site is always light, whatever theme the CRM uses.
+    if (document.querySelector('.mkt')) return 'light';
     var attr = document.documentElement ? document.documentElement.getAttribute('data-theme') : null;
     if (attr === 'light' || attr === 'dark') {
       return attr;
@@ -72,101 +74,16 @@ abstract final class JsHelpers {
     }
   }
 
-  // --- Smart Pull-to-Refresh guard ---
-  var lastPtrEnabled = null;
-  var touchBlocked = false;
-  var ptrTimer = null;
-
-  function isNestedScrollBlocked(target) {
-    var node = target;
-    while (node && node !== document.body && node !== document.documentElement) {
-      if (node.nodeType === 1) {
-        var tag = node.tagName ? node.tagName.toLowerCase() : '';
-        if (tag === 'canvas') return true;
-        if (node.matches && node.matches('.chess-scroll, .board-grid, [aria-modal="true"], [role="dialog"], .erp-sidebar[data-open="true"]')) {
-          return true;
-        }
-        if (node.scrollTop > 0) {
-          var style = window.getComputedStyle(node);
-          if (style && (style.overflowY === 'auto' || style.overflowY === 'scroll')) {
-            return true;
-          }
-        }
-        if (node.scrollWidth > node.clientWidth + 1) {
-          var hStyle = window.getComputedStyle(node);
-          if (hStyle && (hStyle.overflowX === 'auto' || hStyle.overflowX === 'scroll')) {
-            return true;
-          }
-        }
-      }
-      node = node.parentNode;
-    }
-    return false;
-  }
-
-  function computeCanPullToRefresh() {
-    if (touchBlocked) return false;
-    var path = (window.location && window.location.pathname) ? window.location.pathname.toLowerCase() : '';
-    if (path === '/crm/twin' || path.indexOf('/crm/twin/') === 0) return false;
-    var scrollY = window.scrollY || (document.documentElement ? document.documentElement.scrollTop : 0) || (document.body ? document.body.scrollTop : 0) || 0;
-    if (scrollY > 2) return false;
-    if (document.querySelector('[aria-modal="true"]')) return false;
-    if (document.querySelector('.erp-sidebar[data-open="true"]')) return false;
-    return true;
-  }
-
-  function emitPtr() {
-    var enabled = computeCanPullToRefresh();
-    if (enabled !== lastPtrEnabled) {
-      lastPtrEnabled = enabled;
-      post({ type: 'ptrState', enabled: enabled });
-    }
-  }
-
-  function scheduleEmitPtr() {
-    if (ptrTimer !== null) return;
-    ptrTimer = window.setTimeout(function() {
-      ptrTimer = null;
-      emitPtr();
-    }, 60);
-  }
-
-  window.__samadCanPullToRefresh = computeCanPullToRefresh;
+  // Re-injected after in-app navigation: re-check once the new page has rendered.
   window.__samadEmitState = function() {
-    lastTheme = null;
-    lastPtrEnabled = null;
     emitTheme();
-    emitPtr();
+    window.setTimeout(emitTheme, 300);
   };
 
-  window.addEventListener('scroll', scheduleEmitPtr, { passive: true });
-  document.addEventListener('touchstart', function(e) {
-    touchBlocked = isNestedScrollBlocked(e.target);
-    emitPtr();
-  }, { passive: true, capture: true });
-  document.addEventListener('touchend', function() {
-    touchBlocked = false;
-    scheduleEmitPtr();
-  }, { passive: true, capture: true });
-  document.addEventListener('touchcancel', function() {
-    touchBlocked = false;
-    scheduleEmitPtr();
-  }, { passive: true, capture: true });
-
   if (typeof MutationObserver === 'function' && document.documentElement) {
-    var observer = new MutationObserver(function(mutations) {
-      for (var m = 0; m < mutations.length; m++) {
-        if (mutations[m].type === 'attributes' && mutations[m].attributeName === 'data-theme') {
-          emitTheme();
-        }
-      }
-      scheduleEmitPtr();
-    });
-    observer.observe(document.documentElement, {
+    new MutationObserver(emitTheme).observe(document.documentElement, {
       attributes: true,
-      attributeFilter: ['data-theme', 'data-open', 'aria-modal'],
-      childList: true,
-      subtree: true
+      attributeFilter: ['data-theme']
     });
   }
 
@@ -321,10 +238,52 @@ abstract final class JsHelpers {
     }
   }, true);
 
-  // Intercept window.print()
+  // Intercept window.print(). The snapshot must be taken synchronously: tables
+  // render every row only for the duration of this call.
   window.print = function() {
+    try {
+      var html = buildPagePrintHtml();
+      if (html) {
+        sendPrintHtml(sanitizePrintHtml(html), document.title || 'Samad');
+        return;
+      }
+    } catch (_) {}
     post({ type: 'print' });
   };
+
+  function buildPagePrintHtml() {
+    var source = document.querySelector('main') || document.body;
+    if (!source) return '';
+    var root = source.cloneNode(true);
+    // Phone-only cards duplicate the table that the printed page shows instead.
+    var drop = 'script, style, svg, canvas, video, iframe, img, nav, aside, input, select, textarea, dialog, ' +
+      '[aria-hidden="true"], [role="tablist"], [role="menu"], [role="dialog"], .no-print, .print\\\\:hidden, .md\\\\:hidden';
+    root.querySelectorAll(drop).forEach(function(el) { el.remove(); });
+    root.querySelectorAll('button').forEach(function(el) {
+      if (el.closest('table')) el.replaceWith(document.createTextNode(el.textContent || ''));
+      else el.remove();
+    });
+    if (!(root.textContent || '').trim()) return '';
+    root.querySelectorAll('*').forEach(function(el) {
+      var right = el.hasAttribute('data-numeric') || el.classList.contains('text-right');
+      ['class', 'style', 'id', 'title', 'tabindex'].forEach(function(name) { el.removeAttribute(name); });
+      if (right) el.className = 'right';
+      // Stacked blocks lose their line break with the site CSS: keep words apart.
+      if (el.previousSibling && el.previousSibling.nodeType === 1 && el.closest('td, th') !== el) {
+        el.parentNode.insertBefore(document.createTextNode(' '), el);
+      }
+    });
+    var title = String(document.title || 'Samad').replace(/[&<>]/g, function(c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c];
+    });
+    return '<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><title>' + title + '</title><style>' +
+      'body{margin:24px;color:#0e1116;font-family:sans-serif;font-size:11px}' +
+      'h1{font-size:18px;margin:0 0 8px}h2,h3{font-size:14px;margin:12px 0 6px}' +
+      'table{width:100%;border-collapse:collapse;margin-top:12px}thead{display:table-header-group}tr{page-break-inside:avoid}' +
+      'th,td{border:1px solid #d8d9da;padding:4px 6px;text-align:left;vertical-align:top}th{background:#e9edf2}' +
+      'a{color:inherit;text-decoration:none}.right{text-align:right}' +
+      '</style></head><body>' + root.innerHTML + '</body></html>';
+  }
 
   // Intercept window.open() (used by open-print.ts, payables-screen.tsx, scans)
   function routePopupUrl(raw) {
@@ -471,21 +430,11 @@ abstract final class JsHelpers {
   };
 
   emitTheme();
-  emitPtr();
 })();
 ''';
   }
 
-  /// Lightweight JS expression returning whether pull-to-refresh is safe right now.
-  static String buildCanPullToRefreshScript() {
-    return '''
-(function() {
-  if (typeof window.__samadCanPullToRefresh === 'function') {
-    return Boolean(window.__samadCanPullToRefresh());
-  }
-  var y = window.scrollY || (document.documentElement ? document.documentElement.scrollTop : 0) || 0;
-  return y <= 2;
-})();
-''';
-  }
+  /// True once the page has painted real content (not just a blank canvas).
+  static const String firstPaintProbe =
+      "performance.getEntriesByName('first-contentful-paint').length > 0";
 }

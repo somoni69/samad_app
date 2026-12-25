@@ -36,11 +36,11 @@ flutter build ios --release --no-codesign
   - Перед релизом в App Store при желании можно вынести `NSAllowsLocalNetworking` только в Debug-конфигурацию (через xcconfig/build script), если локальная отладка на проде не нужна.
 - Русские описания разрешений заполнены: `NSFaceIDUsageDescription`, `NSCameraUsageDescription`, `NSPhotoLibraryUsageDescription`, `NSPhotoLibraryAddUsageDescription`.
 - Иконки `AppIcon.appiconset` (включая `1024×1024`) без альфа-канала (`RGB`).
-- `LaunchScreen.storyboard` использует динамический `LaunchBackground` colorset (`#F4F6F8` light / `#0E131C` dark) — проверить на реальном iPhone в светлой и тёмной темах.
+- `LaunchScreen.storyboard` использует динамический `LaunchBackground` colorset (`#F3F5F8` light / `#0F1319` dark) — проверить на реальном iPhone в светлой и тёмной темах.
 
 ## 4. Чек-лист реального устройства перед Archive
 
-- Вход в `/crm`, загрузка `/crm/leads`, `/crm/chess`, `/crm/twin` (WebGL), `/lk`.
+- Вход в `/crm`, загрузка `/crm/leads`, `/crm/chess`, `/3d/panorama.html` (WebGL), `/lk`.
 - Плавная прокрутка и жест «назад» свайпом от левого края (`allowsBackForwardNavigationGestures`).
 - Печать (`open-print.ts`) открывает системный диалог AirPrint (на iPhone и iPad без падения popover!).
 - Скачивание PDF/DOCX/CSV с cookie (`tj.samad.samad_app/cookies` через `WKHTTPCookieStore`), сохранение в «Файлы» и отправка через Share Sheet (проверить popover на iPad).

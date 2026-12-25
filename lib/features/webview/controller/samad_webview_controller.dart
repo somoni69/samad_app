@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart' show Widget;
 import 'package:share_plus/share_plus.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import 'package:webview_flutter_android/webview_flutter_android.dart';
@@ -64,6 +65,7 @@ class SamadWebViewController extends ChangeNotifier {
   static const int _maxConcurrentPrintTransfers = 2;
   static const int _maxShareTextLength = 4000;
   static const Duration _initialLoadTimeout = Duration(seconds: 22);
+  static const Duration _firstPaintPollInterval = Duration(milliseconds: 80);
   static const Duration _blobTransferTtl = Duration(seconds: 30);
   static const Duration _autoReconnectCooldown = Duration(seconds: 6);
   static const Set<String> _nonDocumentExtensions = <String>{
@@ -114,12 +116,77 @@ class SamadWebViewController extends ChangeNotifier {
   Uri? _pendingMainFrameUri;
   Uri? _pendingDeepLinkUri;
   Timer? _initialLoadTimer;
+  Timer? _firstPaintTimer;
+  bool _firstPaintProbeRunning = false;
+  late final String _bridgeScript = JsHelpers.buildBridgeScript(config);
   StreamSubscription<bool>? _connectivitySub;
   StreamSubscription<Uri>? _deepLinkSub;
   final Map<String, _PendingBlobTransfer> _pendingBlobs =
       <String, _PendingBlobTransfer>{};
   final Map<String, _PendingPrintTransfer> _pendingPrints =
       <String, _PendingPrintTransfer>{};
+
+  /// Shows a native dialog for the page's `confirm()`; `false` when unset.
+  Future<bool> Function(String message)? onJsConfirm;
+
+  /// Shows a native dialog for the page's `alert()`.
+  Future<void> Function(String message)? onJsAlert;
+
+  static const MethodChannel _deviceChannel = MethodChannel(
+    'tj.samad.samad_app/device',
+  );
+  bool _useHybridComposition = false;
+
+  /// Platform parameters for the `WebViewWidget`.
+  ///
+  /// On Android 10+ hybrid composition scrolls far smoother than the default
+  /// texture mode; older versions copy every frame through main memory.
+  PlatformWebViewWidgetCreationParams get webViewWidgetParams {
+    final platform = webViewController.platform;
+    return platform is AndroidWebViewController
+        ? AndroidWebViewWidgetCreationParams(
+            controller: platform,
+            displayWithHybridComposition: _useHybridComposition,
+          )
+        : PlatformWebViewWidgetCreationParams(controller: platform);
+  }
+
+  Future<bool> _supportsFastHybridComposition() async {
+    if (kIsWeb || !Platform.isAndroid) {
+      return false;
+    }
+    try {
+      return (await _deviceChannel.invokeMethod<int>('sdkInt') ?? 0) >= 29;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Widget? _fullscreenWidget;
+  VoidCallback? _exitFullscreen;
+
+  /// Android view for the page's `requestFullscreen()`, or null when inactive.
+  Widget? get fullscreenWidget => _fullscreenWidget;
+
+  /// Leaves page fullscreen. Returns `false` when it was not active.
+  bool exitFullscreen() {
+    if (_fullscreenWidget == null) {
+      return false;
+    }
+    final exit = _exitFullscreen;
+    _setFullscreen(null, null);
+    exit?.call();
+    return true;
+  }
+
+  void _setFullscreen(Widget? widget, VoidCallback? exit) {
+    if (_disposed) {
+      return;
+    }
+    _fullscreenWidget = widget;
+    _exitFullscreen = exit;
+    notifyListeners();
+  }
 
   /// Latest immutable UI state snapshot.
   WebViewState get state => _state;
@@ -160,6 +227,10 @@ class SamadWebViewController extends ChangeNotifier {
     }
 
     final initialUri = _resolveInitialUri(config, preferences);
+    // Run independent platform lookups alongside WebView setup.
+    final onlineCheck = _connectivityService.checkOnline();
+    final deepLinkLookup = _deepLinkService.getInitialSafeLink();
+    final hybridCheck = _supportsFastHybridComposition();
     final params = _buildCreationParams();
     final controller = WebViewController.fromPlatformCreationParams(params);
     _webViewController = controller;
@@ -187,20 +258,31 @@ class SamadWebViewController extends ChangeNotifier {
     );
 
     await _configurePlatformController(controller);
+    // Without these handlers iOS silently answers every confirm() with "no".
+    await controller.setOnJavaScriptConfirmDialog(
+      (request) async => await onJsConfirm?.call(request.message) ?? false,
+    );
+    await controller.setOnJavaScriptAlertDialog(
+      (request) async => onJsAlert?.call(request.message),
+    );
 
+    _useHybridComposition = await hybridCheck;
+    if (_disposed) {
+      return;
+    }
     _initialized = true;
     _listenConnectivity();
     _listenDeepLinks();
 
     final initialDeepLink =
-        _pendingDeepLinkUri ?? await _deepLinkService.getInitialSafeLink();
+        _pendingDeepLinkUri ?? await deepLinkLookup;
     _pendingDeepLinkUri = null;
     if (_disposed) {
       return;
     }
     final launchUri = initialDeepLink ?? initialUri;
 
-    final isOnline = await _connectivityService.checkOnline();
+    final isOnline = await onlineCheck;
     if (_disposed) {
       return;
     }
@@ -233,24 +315,6 @@ class SamadWebViewController extends ChangeNotifier {
       await _webViewController.setBackgroundColor(color);
     } catch (_) {
       // Non-fatal visual polish call.
-    }
-  }
-
-  /// Checks via JS whether pull-to-refresh is safe right now.
-  Future<bool> canPullToRefresh() async {
-    if (!_initialized || _disposed || _state.hasError) {
-      return false;
-    }
-    try {
-      final result = await _webViewController.runJavaScriptReturningResult(
-        JsHelpers.buildCanPullToRefreshScript(),
-      );
-      if (result is bool) {
-        return result;
-      }
-      return result.toString().toLowerCase() == 'true';
-    } catch (_) {
-      return _state.pullToRefreshEnabled;
     }
   }
 
@@ -335,7 +399,7 @@ class SamadWebViewController extends ChangeNotifier {
   /// Navigates to the configured home URI (`config.startUri`).
   Future<void> goHome() => loadUrl(config.startUri);
 
-  /// Switches to a top-level Samad section (`/crm`, `/lk`, `/crm/admin`, `/`).
+  /// Switches to a top-level Samad section (`/crm`, `/lk`, `/crm/modules`, `/`).
   Future<void> switchSection(
     AppSection section, {
     bool saveAsDefault = false,
@@ -520,6 +584,7 @@ class SamadWebViewController extends ChangeNotifier {
     _disposed = true;
     _initialLoadTimer?.cancel();
     _initialLoadTimer = null;
+    _stopFirstPaintWatch();
     unawaited(_connectivitySub?.cancel());
     _connectivitySub = null;
     unawaited(_deepLinkSub?.cancel());
@@ -557,12 +622,16 @@ class SamadWebViewController extends ChangeNotifier {
   ) async {
     final platform = controller.platform;
     if (platform is AndroidWebViewController) {
-      await AndroidWebViewController.enableDebugging(kDebugMode);
+      await AndroidWebViewController.enableDebugging(!kReleaseMode);
       await platform.setMediaPlaybackRequiresUserGesture(true);
       await platform.setAllowFileAccess(false);
       await platform.setMixedContentMode(MixedContentMode.neverAllow);
       await platform.setOverScrollMode(WebViewOverScrollMode.never);
       await platform.setOnShowFileSelector(_handleAndroidFileSelection);
+      await platform.setCustomWidgetCallbacks(
+        onShowCustomWidget: _setFullscreen,
+        onHideCustomWidget: () => _setFullscreen(null, null),
+      );
       // Samad sets Permissions-Policy: camera=(), microphone=(), geolocation=().
       await platform.setOnPlatformPermissionRequest((request) {
         unawaited(request.deny());
@@ -742,11 +811,48 @@ class SamadWebViewController extends ChangeNotifier {
     });
   }
 
+  /// Reveals the page as soon as it paints instead of waiting for every
+  /// image and script to finish loading.
+  void _watchFirstPaint() {
+    _firstPaintTimer ??= Timer.periodic(_firstPaintPollInterval, (_) async {
+      if (_disposed || !_state.isInitialLoad) {
+        _stopFirstPaintWatch();
+        return;
+      }
+      if (_firstPaintProbeRunning) {
+        return;
+      }
+      _firstPaintProbeRunning = true;
+      try {
+        final painted = await _webViewController.runJavaScriptReturningResult(
+          JsHelpers.firstPaintProbe,
+        );
+        if (painted.toString() == 'true' && !_disposed && !_state.hasError) {
+          _stopFirstPaintWatch();
+          _updateState(_state.copyWith(isInitialLoad: false));
+          await _injectBridgeScript();
+        }
+      } catch (_) {
+        // The page is still navigating; onPageFinished remains the fallback.
+      } finally {
+        _firstPaintProbeRunning = false;
+      }
+    });
+  }
+
+  void _stopFirstPaintWatch() {
+    _firstPaintTimer?.cancel();
+    _firstPaintTimer = null;
+  }
+
   void _handleProgress(int progress) {
     if (_disposed) {
       return;
     }
     final clamped = progress.clamp(0, 100);
+    if (clamped == _state.progress && _state.isLoading == clamped < 100) {
+      return;
+    }
     _updateState(
       _state.copyWith(
         progress: clamped,
@@ -763,6 +869,9 @@ class SamadWebViewController extends ChangeNotifier {
     if (uri != null) {
       _pendingMainFrameUri = uri;
     }
+    if (_state.isInitialLoad) {
+      _watchFirstPaint();
+    }
     _updateState(
       _state.copyWith(
         isLoading: true,
@@ -771,7 +880,6 @@ class SamadWebViewController extends ChangeNotifier {
         currentSection: uri != null
             ? AppSection.fromPath(uri.path)
             : _state.currentSection,
-        pullToRefreshEnabled: false,
         clearError: true,
       ),
     );
@@ -783,6 +891,10 @@ class SamadWebViewController extends ChangeNotifier {
     }
     _initialLoadTimer?.cancel();
     _initialLoadTimer = null;
+    // Reveal the page first: the calls below wait for the busy web renderer.
+    if (_state.isInitialLoad) {
+      _updateState(_state.copyWith(isInitialLoad: false));
+    }
 
     final uri = Uri.tryParse(url);
     if (uri != null && config.isAllowedInternalUri(uri)) {
@@ -969,6 +1081,9 @@ class SamadWebViewController extends ChangeNotifier {
   }
 
   NavigationDecision _handleNavigationRequest(NavigationRequest request) {
+    if (!request.isMainFrame && urlPolicy.isEmbeddableFrameUrl(request.url)) {
+      return NavigationDecision.navigate;
+    }
     final action = urlPolicy.classify(request.url);
     switch (action) {
       case AllowInWebView(:final uri):
@@ -1022,14 +1137,9 @@ class SamadWebViewController extends ChangeNotifier {
     switch (type) {
       case 'themeChanged':
         _handleThemeChanged(payload['theme']);
-      case 'ptrState':
-        final enabled = payload['enabled'];
-        if (enabled is bool && enabled != _state.pullToRefreshEnabled) {
-          _updateState(_state.copyWith(pullToRefreshEnabled: enabled));
-        }
       case 'print':
         _emitNotice(
-          'Печать из приложения пока недоступна. Сохраните PDF или откройте страницу в браузере.',
+          'Не удалось подготовить страницу к печати. Откройте её в браузере.',
           kind: NoticeKind.info,
         );
       case 'openUrl':
@@ -1382,7 +1492,7 @@ class SamadWebViewController extends ChangeNotifier {
   Future<void> _injectBridgeScript() async {
     try {
       await _webViewController.runJavaScript(
-        JsHelpers.buildBridgeScript(config),
+        _bridgeScript,
       );
     } catch (_) {
       // Non-fatal if frame vanished during redirect.

@@ -5,7 +5,7 @@ import '../../../../theme/samad_theme.dart';
 
 /// Compact 48dp bottom utility bar replacing a redundant native top AppBar.
 ///
-/// Samad web pages (`/crm`, `/crm/admin`, `/lk`) already render their own
+/// Samad web pages (`/crm`, `/lk`) already render their own
 /// sticky 56px top header. Placing navigation, section switching, reload, and
 /// menu here avoids double headers and keeps reload reachable on 2D scrollers
 /// (chessboard, Gantt schedule, Kanban boards, and modals).

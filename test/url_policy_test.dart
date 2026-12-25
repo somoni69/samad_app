@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:samad_app/core/config/app_config.dart';
 import 'package:samad_app/core/navigation/url_policy.dart';
+import 'package:samad_app/core/utils/js_helpers.dart';
 
 void main() {
   final releaseConfig = AppConfig(
@@ -32,8 +33,8 @@ void main() {
         'https://samad-crm.vercel.app/',
         'https://samad-crm.vercel.app/crm',
         'https://samad-crm.vercel.app/crm/login',
-        'https://samad-crm.vercel.app/crm/admin',
-        'https://samad-crm.vercel.app/crm/twin',
+        'https://samad-crm.vercel.app/crm/modules',
+        'https://samad-crm.vercel.app/3d/panorama.html',
         'https://samad-crm.vercel.app/lk',
         'https://samad-crm.vercel.app/lk/payments?tab=schedule',
         'https://samad-crm.vercel.app/api/auth/me',
@@ -70,10 +71,43 @@ void main() {
       expect(AppSection.fromPath(''), AppSection.site);
       expect(AppSection.fromPath('/crm'), AppSection.crm);
       expect(AppSection.fromPath('/crm/leads'), AppSection.crm);
-      expect(AppSection.fromPath('/crm/admin'), AppSection.admin);
-      expect(AppSection.fromPath('/crm/admin/requests'), AppSection.admin);
+      expect(AppSection.fromPath('/crm/modules'), AppSection.settings);
+      expect(AppSection.fromPath('/crm/users'), AppSection.settings);
+      expect(AppSection.fromPath('/crm/clients'), AppSection.crm);
       expect(AppSection.fromPath('/lk'), AppSection.lk);
       expect(AppSection.fromPath('/lk/deals/1'), AppSection.lk);
+    });
+
+    test('keeps the start section saved by older versions as "admin"', () {
+      expect(AppSection.fromId('admin'), AppSection.settings);
+      expect(AppSection.fromId('admin').path, '/crm/modules');
+    });
+
+    test('allows only safe embedded frames', () {
+      for (final url in const <String>[
+        'about:srcdoc',
+        'about:blank',
+        'https://my.matterport.com/show/?m=abc',
+        'https://samad-crm.vercel.app/3d/panorama.html',
+      ]) {
+        expect(releasePolicy.isEmbeddableFrameUrl(url), isTrue, reason: url);
+      }
+      for (final url in const <String>[
+        'about:config',
+        'http://example.com/tour',
+        'https://user@example.com/',
+        'javascript:alert(1)',
+        'file:///etc/passwd',
+        'tel:+992900000000',
+      ]) {
+        expect(releasePolicy.isEmbeddableFrameUrl(url), isFalse, reason: url);
+      }
+    });
+
+    test('bridge print snapshot escapes responsive class selectors for JS', () {
+      final script = JsHelpers.buildBridgeScript(releaseConfig);
+      expect(script, contains(r'.print\\:hidden, .md\\:hidden'));
+      expect(script, contains('buildPagePrintHtml'));
     });
 
     test('normalizePath prevents protocol-relative and absolute overrides', () {

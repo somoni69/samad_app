@@ -141,6 +141,29 @@ class UrlPolicy {
     }
   }
 
+  /// Whether a non-main-frame request may load as embedded content.
+  ///
+  /// iOS reports iframes (contract preview via `srcdoc`, third-party 3D tours)
+  /// and `target="_blank"` links alike as non-main-frame. Links allowed here are
+  /// re-requested in the main frame by the plugin, where [classify] applies.
+  bool isEmbeddableFrameUrl(String rawUrl) {
+    final uri = Uri.tryParse(rawUrl.trim());
+    if (uri == null || uri.userInfo.isNotEmpty) {
+      return false;
+    }
+    switch (uri.scheme.toLowerCase()) {
+      case 'about':
+        final path = uri.path.toLowerCase();
+        return path == 'blank' || path == 'srcdoc';
+      case 'https':
+        return uri.host.isNotEmpty;
+      case 'http':
+        return config.isAllowedInternalUri(uri);
+      default:
+        return false;
+    }
+  }
+
   UrlAction _classifyWebUri(Uri uri, {required String scheme}) {
     if (uri.host.trim().isEmpty || uri.userInfo.isNotEmpty) {
       return BlockUrl(uri, reason: 'Недопустимый адрес ссылки.');

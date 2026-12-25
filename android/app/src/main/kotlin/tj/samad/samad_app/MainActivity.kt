@@ -2,6 +2,7 @@ package tj.samad.samad_app
 
 import android.content.Context
 import android.content.pm.ApplicationInfo
+import android.os.Build
 import android.os.Bundle
 import android.os.CancellationSignal
 import android.os.Handler
@@ -33,6 +34,14 @@ class MainActivity : FlutterFragmentActivity() {
         super.configureFlutterEngine(flutterEngine)
 
         val messenger = flutterEngine.dartExecutor.binaryMessenger
+
+        MethodChannel(messenger, DEVICE_CHANNEL_NAME).setMethodCallHandler { call, result ->
+            if (call.method == METHOD_SDK_INT) {
+                result.success(Build.VERSION.SDK_INT)
+            } else {
+                result.notImplemented()
+            }
+        }
 
         MethodChannel(messenger, COOKIE_CHANNEL_NAME).setMethodCallHandler { call, result ->
             if (call.method != METHOD_GET_RAW_COOKIE_HEADER) {
@@ -295,6 +304,8 @@ class MainActivity : FlutterFragmentActivity() {
     }
 
     private companion object {
+        const val DEVICE_CHANNEL_NAME = "tj.samad.samad_app/device"
+        const val METHOD_SDK_INT = "sdkInt"
         const val COOKIE_CHANNEL_NAME = "tj.samad.samad_app/cookies"
         const val METHOD_GET_RAW_COOKIE_HEADER = "getRawCookieHeader"
         const val PRINT_CHANNEL_NAME = "tj.samad.samad_app/print"

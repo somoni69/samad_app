@@ -34,7 +34,6 @@ class WebViewState {
     required this.canGoForward,
     required this.isOffline,
     required this.downloadStatus,
-    required this.pullToRefreshEnabled,
     required this.currentSection,
     this.error,
     this.notice,
@@ -54,7 +53,6 @@ class WebViewState {
     canGoForward: false,
     isOffline: false,
     downloadStatus: const DownloadStatus.idle(),
-    pullToRefreshEnabled: false,
     currentSection: initialSection,
   );
 
@@ -69,7 +67,6 @@ class WebViewState {
   final bool isOffline;
   final DownloadStatus downloadStatus;
   final WebViewNotice? notice;
-  final bool pullToRefreshEnabled;
   final AppSection currentSection;
   final Brightness? webThemeBrightness;
 
@@ -89,7 +86,6 @@ class WebViewState {
     DownloadStatus? downloadStatus,
     WebViewNotice? notice,
     bool clearNotice = false,
-    bool? pullToRefreshEnabled,
     AppSection? currentSection,
     Brightness? webThemeBrightness,
     bool clearWebThemeBrightness = false,
@@ -106,7 +102,6 @@ class WebViewState {
       isOffline: isOffline ?? this.isOffline,
       downloadStatus: downloadStatus ?? this.downloadStatus,
       notice: clearNotice ? null : (notice ?? this.notice),
-      pullToRefreshEnabled: pullToRefreshEnabled ?? this.pullToRefreshEnabled,
       currentSection: currentSection ?? this.currentSection,
       webThemeBrightness: clearWebThemeBrightness
           ? null

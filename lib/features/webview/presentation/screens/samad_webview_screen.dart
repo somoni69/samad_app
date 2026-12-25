@@ -88,6 +88,8 @@ class _SamadWebViewScreenState extends State<SamadWebViewScreen>
         );
     _lastUrl = _controller.state.currentUrl;
     _controller.addListener(_handleControllerChanged);
+    _controller.onJsConfirm = _showJsConfirm;
+    _controller.onJsAlert = _showJsAlert;
 
     if (_controller.biometricLockEnabled) {
       _isLocked = true;
@@ -183,6 +185,8 @@ class _SamadWebViewScreenState extends State<SamadWebViewScreen>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _controller.removeListener(_handleControllerChanged);
+    _controller.onJsConfirm = null;
+    _controller.onJsAlert = null;
     if (_ownsController) {
       _controller.dispose();
     }
@@ -314,6 +318,48 @@ class _SamadWebViewScreenState extends State<SamadWebViewScreen>
     return true;
   }
 
+  Future<bool> _showJsConfirm(String message) async {
+    if (!mounted || _isLocked) {
+      return false;
+    }
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        content: Text(message),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Отмена'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Подтвердить'),
+          ),
+        ],
+      ),
+    );
+    return confirmed ?? false;
+  }
+
+  Future<void> _showJsAlert(String message) async {
+    if (!mounted || _isLocked) {
+      return;
+    }
+    await showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        content: Text(message),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Понятно'),
+          ),
+        ],
+      ),
+    );
+  }
+
   void _showInlineMessage(String message, {bool isError = false}) {
     final colors = context.samadColors;
     final messenger = ScaffoldMessenger.of(context);
@@ -419,6 +465,9 @@ class _SamadWebViewScreenState extends State<SamadWebViewScreen>
     // Never navigate WebView history behind the privacy lock screen;
     // still allow double-back-to-exit so the user is not trapped.
     if (!_isLocked) {
+      if (_controller.exitFullscreen()) {
+        return;
+      }
       final navigatedBack = await _controller.goBack();
       if (navigatedBack || !mounted) {
         return;
@@ -471,6 +520,9 @@ class _SamadWebViewScreenState extends State<SamadWebViewScreen>
         onThemePreferenceChanged: widget.onThemePreferenceChanged,
         onReload: () {
           unawaited(_controller.reload());
+        },
+        onOpenPath: (path) {
+          unawaited(_controller.loadUrl(widget.config.resolvePath(path)));
         },
         onCopyUrl: () {
           unawaited(_controller.copyCurrentUrl());
@@ -525,12 +577,12 @@ class _SamadWebViewScreenState extends State<SamadWebViewScreen>
                   resizeToAvoidBottomInset: true,
                   body: Column(
                     children: <Widget>[
-                      // Matches Samad's sticky 56px web header so status bar icons
+                      // Matches the canvas-coloured samad-v2 header so status bar icons
                       // sit over a clean solid surface without a second native AppBar.
                       Container(
                         height: mediaQuery.padding.top,
                         width: double.infinity,
-                        color: colors.paper2,
+                        color: colors.paper,
                       ),
                       Expanded(
                         child: SafeArea(
@@ -540,8 +592,8 @@ class _SamadWebViewScreenState extends State<SamadWebViewScreen>
                             fit: StackFit.expand,
                             children: <Widget>[
                               if (_controller.isInitialized)
-                                WebViewWidget(
-                                  controller: _controller.webViewController,
+                                WebViewWidget.fromPlatformCreationParams(
+                                  params: _controller.webViewWidgetParams,
                                 )
                               else
                                 ColoredBox(color: colors.paper),
@@ -667,6 +719,13 @@ class _SamadWebViewScreenState extends State<SamadWebViewScreen>
               ),
             ),
           ),
+          if (_controller.fullscreenWidget case final fullscreen?)
+            Positioned.fill(
+              child: ColoredBox(
+                color: colors.paper,
+                child: SafeArea(child: fullscreen),
+              ),
+            ),
           if (_isLocked)
             Positioned.fill(
               child: SamadLockOverlay(

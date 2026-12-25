@@ -9,11 +9,12 @@ enum AppSection {
     label: 'Кабинет покупателя',
     shortLabel: 'Кабинет',
   ),
-  admin(
+  // `id` stays 'admin' so a start section saved by app versions <= 1.0.1 still resolves.
+  settings(
     id: 'admin',
-    path: '/crm/admin',
-    label: 'Админка',
-    shortLabel: 'Админка',
+    path: '/crm/modules',
+    label: 'Настройки CRM',
+    shortLabel: 'Настройки',
   ),
   site(id: 'site', path: '/', label: 'Сайт Samad', shortLabel: 'Сайт');
 
@@ -23,6 +24,16 @@ enum AppSection {
     required this.label,
     required this.shortLabel,
   });
+
+  /// CRM screens grouped under "Настройки" in the web sidebar (`navParent: modules`).
+  static const Set<String> _settingsPaths = <String>{
+    '/crm/modules',
+    '/crm/users',
+    '/crm/rules',
+    '/crm/sms',
+    '/crm/audit',
+    '/crm/activity',
+  };
 
   final String id;
   final String path;
@@ -42,8 +53,8 @@ enum AppSection {
   /// Infers the active [AppSection] from a normalized URL path.
   static AppSection fromPath(String path) {
     final normalized = path.isEmpty ? '/' : path.toLowerCase();
-    if (normalized == '/crm/admin' || normalized.startsWith('/crm/admin/')) {
-      return AppSection.admin;
+    if (_settingsPaths.contains(normalized)) {
+      return AppSection.settings;
     }
     if (normalized == '/lk' || normalized.startsWith('/lk/')) {
       return AppSection.lk;
@@ -105,6 +116,8 @@ class AppConfig {
 
   static const String defaultBaseUrl = 'https://www.samad.tj';
   static const String defaultStartPath = '/crm';
+  static const String privacyPath = '/privacy';
+  static const String deleteAccountPath = '/delete-account';
   static const String jsBridgeChannelName = 'SamadBridge';
 
   /// Same-origin API proxy prefix used by Samad web app so session cookies

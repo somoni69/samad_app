@@ -22,6 +22,7 @@ class SamadMenuSheet extends StatefulWidget {
     required this.onThemePreferenceChanged,
     required this.onReload,
     required this.onCopyUrl,
+    required this.onOpenPath,
     required this.onOpenExternal,
     required this.onClearCache,
     this.environmentLabel,
@@ -40,6 +41,9 @@ class SamadMenuSheet extends StatefulWidget {
   final ValueChanged<AppThemePreference> onThemePreferenceChanged;
   final VoidCallback onReload;
   final VoidCallback onCopyUrl;
+
+  /// Opens a Samad page such as [AppConfig.privacyPath] inside the app.
+  final ValueChanged<String> onOpenPath;
   final VoidCallback onOpenExternal;
   final VoidCallback onClearCache;
   final String? environmentLabel;
@@ -60,6 +64,7 @@ class SamadMenuSheet extends StatefulWidget {
     required ValueChanged<AppThemePreference> onThemePreferenceChanged,
     required VoidCallback onReload,
     required VoidCallback onCopyUrl,
+    required ValueChanged<String> onOpenPath,
     required VoidCallback onOpenExternal,
     required VoidCallback onClearCache,
     String? environmentLabel,
@@ -87,6 +92,7 @@ class SamadMenuSheet extends StatefulWidget {
         onThemePreferenceChanged: onThemePreferenceChanged,
         onReload: onReload,
         onCopyUrl: onCopyUrl,
+        onOpenPath: onOpenPath,
         onOpenExternal: onOpenExternal,
         onClearCache: onClearCache,
         environmentLabel: environmentLabel,
@@ -132,7 +138,7 @@ class _SamadMenuSheetState extends State<SamadMenuSheet> {
   static IconData _sectionIcon(AppSection section) => switch (section) {
     AppSection.crm => Icons.grid_view_rounded,
     AppSection.lk => Icons.person_outline_rounded,
-    AppSection.admin => Icons.admin_panel_settings_outlined,
+    AppSection.settings => Icons.settings_outlined,
     AppSection.site => Icons.public_rounded,
   };
 
@@ -192,7 +198,7 @@ class _SamadMenuSheetState extends State<SamadMenuSheet> {
             FilledButton(
               style: FilledButton.styleFrom(
                 backgroundColor: colors.bad,
-                foregroundColor: Colors.white,
+                foregroundColor: Theme.of(dialogContext).colorScheme.onError,
                 minimumSize: const Size(0, 44),
               ),
               onPressed: () => Navigator.of(dialogContext).pop(true),
@@ -499,6 +505,25 @@ class _SamadMenuSheetState extends State<SamadMenuSheet> {
                   label: 'Очистить кэш и cookies',
                   isDanger: true,
                   onTap: () => _confirmAndClearCache(context),
+                ),
+                const SizedBox(height: 8),
+                const Divider(),
+                const SizedBox(height: 8),
+                _ActionTile(
+                  icon: Icons.privacy_tip_outlined,
+                  label: 'Политика конфиденциальности',
+                  onTap: () {
+                    Navigator.of(context).pop();
+                    widget.onOpenPath(AppConfig.privacyPath);
+                  },
+                ),
+                _ActionTile(
+                  icon: Icons.person_remove_outlined,
+                  label: 'Удаление аккаунта и данных',
+                  onTap: () {
+                    Navigator.of(context).pop();
+                    widget.onOpenPath(AppConfig.deleteAccountPath);
+                  },
                 ),
                 const SizedBox(height: 8),
                 const Divider(),
