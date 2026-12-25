@@ -9,7 +9,7 @@
 <dict>
 	<key>com.apple.developer.associated-domains</key>
 	<array>
-		<string>applinks:samad-crm.vercel.app</string>
+		<string>applinks:www.samad.tj</string>
 	</array>
 </dict>
 </plist>
